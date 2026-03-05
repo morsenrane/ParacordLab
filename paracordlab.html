@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ParacordLab V4</title>
+<style>
+body{font-family:Arial;margin:0;background:#f2f2f2;}
+header{
+  background:linear-gradient(135deg,#111,#444);
+  color:white;
+  padding:80px 20px;
+  text-align:center;
+}
+header h1{font-size:40px;margin-bottom:10px;}
+button{background:#007bff;color:white;border:none;padding:8px 12px;border-radius:5px;cursor:pointer;}
+button:hover{background:#0056b3;}
+.container{max-width:1200px;margin:auto;padding:40px;display:flex;flex-wrap:wrap;gap:25px;justify-content:center;}
+.product{background:white;width:260px;padding:15px;border-radius:10px;box-shadow:0 5px 15px rgba(0,0,0,0.15);text-align:center;}
+.product img{width:100%;height:180px;object-fit:cover;border-radius:5px;}
+.price{color:#007bff;font-weight:bold;margin:10px 0;}
+.stock{font-size:13px;color:#555;}
+#cart{background:white;max-width:600px;margin:30px auto;padding:20px;border-radius:10px;box-shadow:0 5px 15px rgba(0,0,0,0.15);}
+.admin{background:white;max-width:600px;margin:30px auto;padding:20px;border-radius:10px;display:none;box-shadow:0 5px 15px rgba(0,0,0,0.2);}
+.admin input{width:100%;padding:8px;margin:5px 0;}
+.comments{margin-top:10px;text-align:left;font-size:13px;}
+.admin-product{display:flex;gap:5px;margin:5px 0;}
+.admin-product input{width:30%;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>ParacordLab V4</h1>
+<p>El Yapımı Paracord Bileklikler</p>
+<button onclick="openAdmin()">Admin Panel</button>
+</header>
+
+<div class="container" id="products"></div>
+<div id="cart"></div>
+
+<div class="admin" id="adminPanel">
+<h3>Yeni Ürün Ekle</h3>
+<input id="name" placeholder="Ürün adı">
+<input id="price" type="number" placeholder="Fiyat">
+<input id="image" placeholder="Resim URL">
+<input id="stock" type="number" placeholder="Stok">
+<button onclick="addProduct()">Ekle</button>
+<h3>Ürün Yönetimi</h3>
+<div id="adminList"></div>
+</div>
+
+<script>
+let products = JSON.parse(localStorage.getItem("products")) || [
+{name:"Siyah Paracord", price:150, image:"https://images.unsplash.com/photo-1618354691373-d851c5c3a990", stock:5, colors:["Siyah","Kırmızı"], comments:[]},
+{name:"Askeri Model", price:180, image:"https://images.unsplash.com/photo-1603808033192-082d6919d3e1", stock:3, colors:["Haki","Yeşil"], comments:[]}
+];
+let cart=[];
+
+function save(){localStorage.setItem("products",JSON.stringify(products));}
+
+function render(){
+let div=document.getElementById("products");
+let adminDiv=document.getElementById("adminList");
+div.innerHTML=""; adminDiv.innerHTML="";
+
+products.forEach((p,i)=>{
+// ürün kartı
+div.innerHTML+=`<div class="product">
+<img src="${p.image}">
+<h3>${p.name}</h3>
+<div class="price">${p.price} TL</div>
+<div class="stock">Stok: ${p.stock}</div>
+<select id="color${i}">${p.colors.map(c=>`<option>${c}</option>`).join("")}</select>
+<br><br>
+<button onclick="addCart(${i})">Sepete ekle</button>
+<div class="comments">
+<b>Yorumlar</b>
+${p.comments.map(c=>`<div>${c}</div>`).join("")}
+<input id="comment${i}" placeholder="yorum">
+<button onclick="addComment(${i})">Yorum</button>
+</div></div>`;
+
+// admin paneli
+adminDiv.innerHTML+=`<div class="admin-product">
+<input id="aname${i}" value="${p.name}">
+<input id="aprice${i}" value="${p.price}">
+<input id="astock${i}" value="${p.stock}">
+<input id="aimage${i}" value="${p.image}">
+<button onclick="updateProduct(${i})">Güncelle</button>
+<button onclick="deleteProduct(${i})">Sil</button>
+</div>`;
+});
+renderCart();
+}
+
+function addProduct(){
+let name=document.getElementById("name").value;
+let price=parseFloat(document.getElementById("price").value);
+let image=document.getElementById("image").value;
+let stock=parseInt(document.getElementById("stock").value);
+if(!name||!price||!image||!stock){alert("Bilgileri doldur"); return;}
+products.push({name,price,image,stock,colors:["Siyah","Kırmızı"],comments:[]});
+save(); render();
+document.getElementById("name").value="";document.getElementById("price").value="";document.getElementById("image").value="";document.getElementById("stock").value="";
+}
+
+function updateProduct(i){
+products[i].name=document.getElementById("aname"+i).value;
+products[i].price=parseFloat(document.getElementById("aprice"+i).value);
+products[i].stock=parseInt(document.getElementById("astock"+i).value);
+products[i].image=document.getElementById("aimage"+i).value;
+save(); render();
+}
+
+function deleteProduct(i){if(confirm("Ürünü silmek istediğine emin misin?")){products.splice(i,1);save();render();}}
+
+function addCart(i){
+let p=products[i]; if(p.stock<=0){alert("Stok bitti"); return;}
+let color=document.getElementById("color"+i).value;
+cart.push({...p,color}); p.stock--; save(); render();
+}
+
+function renderCart(){
+let div=document.getElementById("cart"); if(cart.length==0){div.innerHTML="<h3>Sepet boş</h3>";return;}
+let total=0; let html="<h3>Sepet</h3>";
+cart.forEach((p,i)=>{html+=`<div>${p.name} (${p.color}) - ${p.price} TL <button onclick="removeCart(${i})">sil</button></div>`;total+=p.price;});
+html+=`<h4>Toplam: ${total} TL</h4>`;
+html+=`<a target="_blank" href="https://wa.me/9055221188?text=Sipariş: ${cart.map(x=>x.name).join(",")} Toplam ${total} TL">WhatsApp ile sipariş ver</a>`;
+div.innerHTML=html;
+}
+
+function removeCart(i){
+let item=cart[i]; let p=products.find(x=>x.name==item.name); if(p)p.stock++; cart.splice(i,1); save(); render();
+}
+
+function addComment(i){
+let input=document.getElementById("comment"+i); if(!input.value)return; products[i].comments.push(input.value); input.value=""; save(); render();
+}
+
+function openAdmin(){let pass=prompt("Admin şifre:"); if(pass=="090807"){document.getElementById("adminPanel").style.display="block";}}
+render();
+</script>
+</body>
+</html>
